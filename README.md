@@ -4,19 +4,19 @@
 
 **Frontend Architecture Repository:** https://github.com/tpercival01/DataAgent-UI
 
-DataAgent Core is a fully autonomous, fault tolerant Python execution engine. 
+DataAgent Core is an AI-assisted Python execution prototype. 
 
-It takes plain English business questions, translates them into executable Python data science code (using pandas and matplotlib), securely executes that code in an isolated ephemeral cloud container, and streams the standard output and base64 encoded charts back to the client.
+It takes plain English business questions, translates them into executable Python data science code (using pandas and matplotlib), executes that code in an ephemeral E2B cloud sandbox, and streams the standard output and base64 encoded charts back to the client.
 
 ## 🏗 System Architecture
 
-The backend handles multi-turn conversational memory, secure file mounting, and autonomous error recovery without requiring human intervention.
+The backend handles multi-turn conversational memory, file mounting and bounded automated error recovery.
 
 ```text
 [Client UI] 
    | (JSON: Query + Chat History + Session ID)
    v
-[FastAPI Router] ---> [Security Interceptor: Blocks malicious prompt injections]
+[FastAPI Router] ---> [Prompt-based request guardrails]
    |
    +---> [Groq API / Llama 3.3 70B] ---> Generates Pandas/Matplotlib Python Code
    |
@@ -39,13 +39,13 @@ The backend handles multi-turn conversational memory, secure file mounting, and 
 LLMs hallucinate. When Llama 3 generates invalid Python code (e.g., referencing a missing dataframe column), the system does not crash. The backend catches the container runtime error, appends the traceback to the conversational context, and autonomously prompts the LLM to write a fix. It loops up to three times before gracefully failing.
 
 **2. Silent Sandbox Resurrection**
-Cloud execution containers are ephemeral and will time out. If a user leaves the application and returns later, the backend intercepts the dead connection, provisions a fresh E2B sandbox, reads the raw dataset from local persistent storage, remounts it to the new remote container, and executes the query seamlessly. The user never sees a timeout error.
+Cloud execution containers are ephemeral and will time out. If a user leaves the application and returns later, the backend intercepts the dead connection, provisions a fresh E2B sandbox, reads the raw dataset from local persistent storage, remounts it to the new remote container, and executes the query seamlessly. Recovery can fail if the dataset backup is unavailable.
 
 **3. POSIX-Level Binary Extraction**
 Relying on high-level Python SDKs to intercept graphical outputs is fragile. Instead, the backend forces the LLM to write absolute file paths, and then utilizes native Linux `bash` commands (`base64` piped through `tr`) inside the sandbox to convert graphical chart data into clean string payloads for a single-trip frontend response.
 
 **4. Prompt Injection Guardrails**
-The system is locked down to strictly data analysis. Context-injected system prompts paired with a FastApi router interceptor immediately neutralize malicious requests (e.g., web scraping, system wiping, network pinging) before they ever reach the code execution environment.
+The application uses prompt-based constraints intended to restrict generated code to data analysis. These are not a security boundary or a guarantee against prompt injection. Authentication, session ownership, file size limits, resource controls and error disclosure require further review. Use non-sensitive demonstration datasets.
 
 ## 🛠 Tech Stack
 
@@ -83,7 +83,7 @@ uvicorn main:app --reload --port 8000
 This backend is currently deployed on the free tier of Render.com. Reviewers should be aware of the following infrastructural limitations:
 
 **1. Cold Start Latency**
-Render spins down free-tier servers after 15 minutes of inactivity. If you are the first person to use the application in a while, the initial file upload or query may take up to 60 seconds to process while the container wakes up. Subsequent requests will process in milliseconds.
+Render spins down free-tier servers after 15 minutes of inactivity. If you are the first person to use the application in a while, the initial file upload or query may take up to 60 seconds to process while the container wakes up. Subsequent request latency depends on the model, sandbox and workload.
 
 **2. Ephemeral Filesystems & Silent Resurrection**
 The "Silent Sandbox Resurrection" feature relies on saving a localized backup of the uploaded CSV to a `/Data` directory on the server. Because Render utilizes an ephemeral file system, this local backup is destroyed every time the server spins down or redeploys. 

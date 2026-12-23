@@ -4,7 +4,7 @@
 
 **Frontend Architecture Repository:** https://github.com/tpercival01/DataAgent-UI
 
-DataAgent Core is an AI-assisted Python execution prototype. 
+DataAgent Core is an AI-assisted Python execution prototype.
 
 It takes plain English business questions, translates them into executable Python data science code (using pandas and matplotlib), executes that code in an ephemeral E2B cloud sandbox, and streams the standard output and base64 encoded charts back to the client.
 
